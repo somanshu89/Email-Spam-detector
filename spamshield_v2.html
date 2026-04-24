@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SpamShield v2 — AI Email Detector</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+:root {
+  --bg: #07090d;
+  --s1: #0c1017;
+  --s2: #111820;
+  --s3: #182030;
+  --b1: rgba(255,255,255,0.055);
+  --b2: rgba(255,255,255,0.10);
+  --b3: rgba(255,255,255,0.16);
+  --green: #00e5a0;
+  --green2: #00b87a;
+  --blue: #38beff;
+  --red: #ff4455;
+  --amber: #ffaa00;
+  --text: #dde4ee;
+  --muted: #5a6880;
+  --muted2: #8898aa;
+  --mono: 'Space Mono', monospace;
+  --sans: 'DM Sans', sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;overflow-x:hidden}
+
+/* BG grid */
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(var(--b1) 1px,transparent 1px),linear-gradient(90deg,var(--b1) 1px,transparent 1px);background-size:48px 48px;pointer-events:none;z-index:0;animation:gridY 24s linear infinite}
+@keyframes gridY{to{background-position:0 48px}}
+
+/* Orbs */
+.orb{position:fixed;border-radius:50%;filter:blur(90px);pointer-events:none;z-index:0}
+.o1{width:560px;height:560px;background:rgba(0,229,160,0.12);top:-200px;right:-120px;animation:ob1 14s ease-in-out infinite}
+.o2{width:480px;height:480px;background:rgba(56,190,255,0.08);bottom:-150px;left:-120px;animation:ob2 18s ease-in-out infinite}
+@keyframes ob1{0%,100%{transform:translate(0,0)}50%{transform:translate(-40px,50px)}}
+@keyframes ob2{0%,100%{transform:translate(0,0)}50%{transform:translate(50px,-40px)}}
+
+.wrap{position:relative;z-index:1;max-width:980px;margin:0 auto;padding:0 28px}
+
+/* ── NAV ── */
+nav{display:flex;align-items:center;justify-content:space-between;padding:22px 0;border-bottom:1px solid var(--b1);animation:sD .5s ease both}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:13px;font-weight:700;color:var(--green);letter-spacing:.06em}
+.logo-box{width:34px;height:34px;border:1.5px solid var(--green);border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:17px;box-shadow:0 0 16px rgba(0,229,160,.25)}
+.nav-right{display:flex;align-items:center;gap:14px}
+
+/* ── API STATUS BADGE ── */
+.api-badge{display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:99px;border:1px solid;font-family:var(--mono);font-size:11px;letter-spacing:.07em;cursor:pointer;transition:all .25s;user-select:none}
+.api-badge.checking{border-color:var(--b2);color:var(--muted2);background:var(--s1)}
+.api-badge.online{border-color:rgba(0,229,160,.35);color:var(--green);background:rgba(0,229,160,.07)}
+.api-badge.offline{border-color:rgba(255,68,85,.35);color:var(--red);background:rgba(255,68,85,.07)}
+.api-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.api-badge.checking .api-dot{background:var(--muted2);animation:blink 1.2s ease infinite}
+.api-badge.online .api-dot{background:var(--green);box-shadow:0 0 6px var(--green);animation:pulse 2s ease infinite}
+.api-badge.offline .api-dot{background:var(--red)}
+@keyframes blink{0%,100%{opacity:.4}50%{opacity:1}}
+@keyframes pulse{0%,100%{box-shadow:0 0 4px var(--green)}50%{box-shadow:0 0 10px var(--green),0 0 20px rgba(0,229,160,.3)}}
+
+.nav-tag{font-family:var(--mono);font-size:10px;color:var(--muted);border:1px solid var(--b1);padding:5px 12px;border-radius:99px;letter-spacing:.08em}
+
+/* ── HERO ── */
+.hero{padding:60px 0 44px;animation:fU .7s .15s ease both}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.2em;color:var(--green);text-transform:uppercase;margin-bottom:22px;display:flex;align-items:center;gap:8px}
+.eyebrow::before{content:'';width:22px;height:1px;background:var(--green)}
+h1{font-family:var(--mono);font-size:clamp(32px,5.5vw,60px);font-weight:700;line-height:1.06;letter-spacing:-.02em;margin-bottom:18px}
+h1 .g{color:var(--green)} h1 .d{color:var(--muted)}
+.hero-sub{font-size:16px;color:var(--muted2);font-weight:300;line-height:1.75;max-width:540px;margin-bottom:36px}
+.kpi-row{display:flex;gap:28px;flex-wrap:wrap}
+.kpi{display:flex;flex-direction:column;gap:2px}
+.kpi-n{font-family:var(--mono);font-size:22px;font-weight:700;color:var(--green)}
+.kpi-l{font-size:11px;color:var(--muted);letter-spacing:.06em}
+
+/* ── TABS ── */
+.tabs{display:flex;gap:4px;margin-bottom:20px;background:var(--s1);border:1px solid var(--b1);border-radius:13px;padding:5px}
+.tab{flex:1;padding:10px;border-radius:9px;border:none;background:transparent;color:var(--muted2);font-family:var(--mono);font-size:11px;letter-spacing:.08em;cursor:pointer;transition:all .2s;text-transform:uppercase}
+.tab.active{background:var(--s3);color:var(--text);border:1px solid var(--b2)}
+.tab:hover:not(.active){color:var(--text)}
+
+/* ── MAIN CARD ── */
+.card{background:var(--s1);border:1px solid var(--b2);border-radius:20px;overflow:hidden;margin-bottom:28px;animation:fU .7s .3s ease both}
+.card-hd{padding:18px 26px;border-bottom:1px solid var(--b1);display:flex;align-items:center;justify-content:space-between;background:var(--s2)}
+.chd-l{font-family:var(--mono);font-size:11px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.led{width:7px;height:7px;border-radius:50%}
+.led-g{background:var(--green);box-shadow:0 0 8px var(--green)}
+.led-r{background:var(--red);box-shadow:0 0 6px var(--red)}
+.led-a{background:var(--amber);box-shadow:0 0 6px var(--amber)}
+.macos{display:flex;gap:6px}
+.cb{padding:24px 26px}
+
+/* ── TEXT INPUT PANEL ── */
+#panelText{display:block}
+.inp-lbl{font-size:11px;color:var(--muted);font-family:var(--mono);letter-spacing:.08em;margin-bottom:10px;display:block}
+textarea{width:100%;background:var(--bg);border:1px solid var(--b2);border-radius:13px;color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.7;padding:16px 20px;resize:vertical;min-height:150px;transition:border-color .2s,box-shadow .2s;outline:none}
+textarea:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(0,229,160,.1)}
+textarea::placeholder{color:rgba(90,104,128,.55)}
+
+.ex-row{display:flex;gap:7px;margin-top:11px;flex-wrap:wrap;align-items:center}
+.ex-lbl{font-size:10px;color:var(--muted);font-family:var(--mono);letter-spacing:.07em}
+.chip{font-size:11px;padding:5px 13px;border-radius:99px;border:1px solid var(--b2);background:transparent;color:var(--muted2);cursor:pointer;font-family:var(--sans);transition:all .2s;display:flex;align-items:center;gap:5px}
+.chip:hover{border-color:var(--green);color:var(--green);background:rgba(0,229,160,.05)}
+.cb-s{font-size:9px;padding:2px 7px;border-radius:99px;font-weight:600;letter-spacing:.05em}
+.bs{background:rgba(255,68,85,.15);color:var(--red)}
+.bh{background:rgba(0,229,160,.12);color:var(--green)}
+
+/* ── PDF DROP PANEL ── */
+#panelPdf{display:none}
+.drop-zone{border:1.5px dashed var(--b3);border-radius:16px;background:var(--bg);padding:48px 24px;text-align:center;cursor:pointer;transition:all .25s;position:relative}
+.drop-zone:hover,.drop-zone.drag-over{border-color:var(--green);background:rgba(0,229,160,.04);box-shadow:0 0 0 4px rgba(0,229,160,.07)}
+.drop-icon{font-size:40px;margin-bottom:16px;display:block;opacity:.7}
+.drop-title{font-size:16px;font-weight:500;color:var(--text);margin-bottom:6px}
+.drop-sub{font-size:13px;color:var(--muted2)}
+.drop-sub span{color:var(--green);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+#fileInput{display:none}
+
+.file-info{display:none;margin-top:16px;background:var(--s2);border:1px solid var(--b2);border-radius:12px;padding:14px 18px;align-items:center;gap:14px}
+.file-icon{font-size:28px;flex-shrink:0}
+.file-meta{flex:1;min-width:0}
+.file-name{font-family:var(--mono);font-size:13px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file-size{font-size:11px;color:var(--muted);margin-top:2px}
+.file-remove{background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px;padding:4px;border-radius:6px;line-height:1;transition:color .2s}
+.file-remove:hover{color:var(--red)}
+
+.extract-status{margin-top:12px;font-family:var(--mono);font-size:12px;color:var(--muted2);display:none;align-items:center;gap:8px}
+.spin-s{width:14px;height:14px;border:1.5px solid rgba(0,229,160,.2);border-top-color:var(--green);border-radius:50%;animation:spin .8s linear infinite;flex-shrink:0}
+
+/* ── ANALYZE BTN ── */
+.btn-go{margin-top:18px;width:100%;padding:15px;background:var(--green);color:#04120a;border:none;border-radius:12px;font-family:var(--mono);font-size:13px;font-weight:700;letter-spacing:.1em;cursor:pointer;text-transform:uppercase;transition:all .2s;position:relative;overflow:hidden}
+.btn-go::after{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.18) 0%,transparent 55%);opacity:0;transition:opacity .2s}
+.btn-go:hover{transform:translateY(-2px);box-shadow:0 8px 28px rgba(0,229,160,.32)}
+.btn-go:hover::after{opacity:1}
+.btn-go:active{transform:translateY(0)}
+.btn-go:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+
+/* ── API OFFLINE NOTICE ── */
+.offline-notice{display:none;margin-top:16px;padding:14px 18px;border-radius:12px;border:1px solid rgba(255,170,0,.25);background:rgba(255,170,0,.06);font-size:13px;color:#ffcc55;line-height:1.6}
+.offline-notice strong{color:var(--amber);font-family:var(--mono)}
+
+/* ── LOADING ── */
+.analyzing{display:none;text-align:center;padding:36px;font-family:var(--mono);font-size:12px;color:var(--green);letter-spacing:.1em}
+.spin-r{width:44px;height:44px;border:2px solid rgba(0,229,160,.15);border-top-color:var(--green);border-radius:50%;margin:0 auto 16px;animation:spin 1s linear infinite}
+
+/* ── RESULT PANEL ── */
+#resultPanel{display:none;animation:rR .45s ease both}
+@keyframes rR{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+.r-divider{margin:24px 0 20px;border-top:1px solid var(--b1);padding-top:24px}
+.sec-title{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.sec-title::after{content:'';flex:1;height:1px;background:var(--b1)}
+.r-top{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px}
+.verdict-card{border-radius:16px;padding:22px;border:1px solid;position:relative;overflow:hidden}
+.verdict-card::before{content:'';position:absolute;top:-50px;right:-50px;width:130px;height:130px;border-radius:50%;opacity:.07}
+.vc-spam{border-color:rgba(255,68,85,.28);background:rgba(255,68,85,.05)}.vc-spam::before{background:var(--red)}
+.vc-safe{border-color:rgba(0,229,160,.28);background:rgba(0,229,160,.05)}.vc-safe::before{background:var(--green)}
+.vc-unk{border-color:rgba(255,170,0,.28);background:rgba(255,170,0,.05)}.vc-unk::before{background:var(--amber)}
+.v-icon{font-size:38px;margin-bottom:10px;display:block;line-height:1}
+.v-name{font-family:var(--mono);font-size:20px;font-weight:700;margin-bottom:4px}
+.v-desc{font-size:13px;color:var(--muted2)}
+.prob-card{background:var(--s2);border:1px solid var(--b1);border-radius:16px;padding:22px;display:flex;flex-direction:column;justify-content:center;gap:18px}
+.ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px}
+.pn{font-family:var(--mono);font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.pp{font-family:var(--mono);font-size:17px;font-weight:700}
+.tr{height:5px;background:rgba(255,255,255,.05);border-radius:99px;overflow:hidden}
+.tf{height:100%;border-radius:99px;transition:width 1s cubic-bezier(.4,0,.2,1);width:0%}
+.tf-s{background:linear-gradient(90deg,#ff4455,#ff7080)}
+.tf-h{background:linear-gradient(90deg,#00e5a0,#00f5b8)}
+.mg{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.mb{background:var(--s2);border:1px solid var(--b1);border-radius:12px;padding:14px;text-align:center}
+.mv{font-family:var(--mono);font-size:18px;font-weight:700;margin-bottom:3px}
+.ml{font-size:10px;color:var(--muted);letter-spacing:.07em;text-transform:uppercase}
+.cg{color:var(--green)}.cr{color:var(--red)}.ca{color:var(--amber)}.cb2{color:var(--blue)}
+.sigs{background:var(--s2);border:1px solid var(--b1);border-radius:14px;padding:18px 22px;margin-bottom:14px}
+.tags{display:flex;flex-wrap:wrap;gap:7px}
+.stag{font-size:11px;padding:5px 13px;border-radius:99px;font-family:var(--mono);letter-spacing:.03em}
+.td{background:rgba(255,68,85,.1);color:#ff8090;border:1px solid rgba(255,68,85,.18)}
+.ts{background:rgba(0,229,160,.07);color:#00c886;border:1px solid rgba(0,229,160,.14)}
+.tn{background:rgba(255,255,255,.04);color:var(--muted2);border:1px solid var(--b1)}
+
+/* source badge */
+.src-badge{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;padding:4px 11px;border-radius:99px;border:1px solid var(--b2);color:var(--muted2);margin-bottom:14px}
+
+/* ── PROJECT STRUCTURE ── */
+.struct-section{animation:fU .7s .5s ease both;margin-bottom:36px}
+.tree{background:var(--s1);border:1px solid var(--b1);border-radius:16px;padding:24px 28px;font-family:var(--mono);font-size:13px;line-height:2}
+.tree-folder{color:var(--blue)}
+.tree-file{color:var(--text)}
+.tree-desc{color:var(--muted);font-size:11px;margin-left:8px}
+.tree-py{color:#ffcc55}
+.tree-html{color:#ff8060}
+.tree-pkl{color:var(--green)}
+.tree-json{color:#b8d4ff}
+.tree-md{color:var(--muted2)}
+
+/* ── HOW IT WORKS ── */
+.how-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;animation:fU .7s .6s ease both}
+.hc{background:var(--s1);border:1px solid var(--b1);border-radius:16px;padding:22px;transition:border-color .3s,transform .3s}
+.hc:hover{border-color:var(--b3);transform:translateY(-5px)}
+.hn{font-family:var(--mono);font-size:10px;color:var(--green);letter-spacing:.1em;margin-bottom:14px}
+.hi{font-size:26px;margin-bottom:10px;display:block}
+.ht{font-size:14px;font-weight:500;margin-bottom:6px}
+.hd{font-size:12px;color:var(--muted2);line-height:1.65}
+
+/* ── MODEL BAR ── */
+.mbar{background:var(--s1);border:1px solid var(--b1);border-radius:12px;padding:14px 22px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:28px 0;animation:fU .7s .4s ease both}
+.mi{font-family:var(--mono);font-size:11px;color:var(--muted);display:flex;align-items:center;gap:7px}
+.mi span{color:var(--text)}
+
+footer{border-top:1px solid var(--b1);padding:22px 0;text-align:center;font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.08em;animation:fU .7s .7s ease both;margin-top:8px}
+
+@keyframes sD{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fU{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:translateY(0)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+@media(max-width:640px){
+  .r-top{grid-template-columns:1fr}
+  .mg{grid-template-columns:repeat(2,1fr)}
+  .how-grid{grid-template-columns:1fr}
+  .mbar{flex-direction:column;align-items:flex-start}
+}
+</style>
+</head>
+<body>
+<div class="orb o1"></div>
+<div class="orb o2"></div>
+
+<div class="wrap">
+
+<!-- NAV -->
+<nav>
+  <div class="logo">
+    <div class="logo-box">🛡</div>
+    SPAMSHIELD
+  </div>
+  <div class="nav-right">
+    <div class="api-badge checking" id="apiBadge" onclick="checkApi()" title="Click to recheck">
+      <div class="api-dot"></div>
+      <span id="apiLabel">CHECKING API...</span>
+    </div>
+    <div class="nav-tag">v2.0 · NB+TF-IDF</div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="eyebrow">Machine Learning Project</div>
+  <h1>Detect <span class="g">spam</span><br>before it <span class="d">reaches you</span></h1>
+  <p class="hero-sub">Powered by Multinomial Naive Bayes trained on 5,574 real messages. Paste text or drop a PDF — the model does the rest.</p>
+  <div class="kpi-row">
+    <div class="kpi"><span class="kpi-n">97%+</span><span class="kpi-l">Model Accuracy</span></div>
+    <div class="kpi"><span class="kpi-n">5,574</span><span class="kpi-l">Training Samples</span></div>
+    <div class="kpi"><span class="kpi-n">10,000</span><span class="kpi-l">TF-IDF Features</span></div>
+    <div class="kpi"><span class="kpi-n">2-gram</span><span class="kpi-l">N-gram Range</span></div>
+  </div>
+</section>
+
+<!-- ANALYZER CARD -->
+<div class="card">
+  <div class="card-hd">
+    <div class="chd-l">
+      <div class="led led-g"></div>
+      EMAIL ANALYZER
+    </div>
+    <div class="macos">
+      <div class="led led-r"></div>
+      <div class="led led-a"></div>
+      <div class="led led-g"></div>
+    </div>
+  </div>
+  <div class="cb">
+
+    <!-- TABS -->
+    <div class="tabs">
+      <button class="tab active" id="tabText" onclick="switchTab('text')">✏ Paste Text</button>
+      <button class="tab" id="tabPdf" onclick="switchTab('pdf')">📄 Upload PDF</button>
+    </div>
+
+    <!-- TEXT PANEL -->
+    <div id="panelText">
+      <label class="inp-lbl">// EMAIL CONTENT</label>
+      <textarea id="emailInput" placeholder="Paste the email subject + body here...&#10;&#10;e.g. CONGRATULATIONS! You've won $1,000,000! Click here to claim..."></textarea>
+      <div class="ex-row">
+        <span class="ex-lbl">TRY:</span>
+        <button class="chip" onclick="lEx('s1')"><span class="cb-s bs">SPAM</span>Prize winner</button>
+        <button class="chip" onclick="lEx('s2')"><span class="cb-s bs">SPAM</span>Free money</button>
+        <button class="chip" onclick="lEx('s3')"><span class="cb-s bs">SPAM</span>Account alert</button>
+        <button class="chip" onclick="lEx('h1')"><span class="cb-s bh">SAFE</span>Work meeting</button>
+        <button class="chip" onclick="lEx('h2')"><span class="cb-s bh">SAFE</span>Invoice</button>
+        <button class="chip" onclick="lEx('h3')"><span class="cb-s bh">SAFE</span>Flight confirm</button>
+      </div>
+    </div>
+
+    <!-- PDF PANEL -->
+    <div id="panelPdf">
+      <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event)">
+        <span class="drop-icon">📂</span>
+        <div class="drop-title">Drop your PDF here</div>
+        <div class="drop-sub">or <span onclick="event.stopPropagation();document.getElementById('fileInput').click()">browse to upload</span> — supports .pdf files</div>
+      </div>
+      <input type="file" id="fileInput" accept=".pdf" onchange="handleFile(this.files[0])">
+
+      <div class="file-info" id="fileInfo">
+        <div class="file-icon">📄</div>
+        <div class="file-meta">
+          <div class="file-name" id="fileName">document.pdf</div>
+          <div class="file-size" id="fileSize">0 KB</div>
+        </div>
+        <button class="file-remove" onclick="removeFile()" title="Remove file">×</button>
+      </div>
+
+      <div class="extract-status" id="extractStatus">
+        <div class="spin-s"></div>
+        <span id="extractMsg">Extracting text from PDF...</span>
+      </div>
+    </div>
+
+    <!-- OFFLINE NOTICE -->
+    <div class="offline-notice" id="offlineNotice">
+      <strong>⚠ API OFFLINE</strong> — The Flask server is not running.<br>
+      Start it with: <code style="background:rgba(255,170,0,.1);padding:2px 7px;border-radius:5px;font-family:var(--mono);font-size:11px">python app.py</code> — then click the status badge to recheck.
+    </div>
+
+    <button class="btn-go" id="analyzeBtn" onclick="analyzeEmail()">⚡ &nbsp;ANALYZE EMAIL</button>
+
+    <!-- LOADING -->
+    <div class="analyzing" id="loadingDiv">
+      <div class="spin-r"></div>
+      PROCESSING FEATURES...
+    </div>
+
+    <!-- RESULT -->
+    <div id="resultPanel">
+      <div class="r-divider">
+        <div class="sec-title">ANALYSIS RESULT</div>
+      </div>
+
+      <div id="srcBadge" class="src-badge">📄 <span id="srcText">Text input</span></div>
+
+      <div class="r-top">
+        <div class="verdict-card" id="verdictCard">
+          <span class="v-icon" id="vIcon">⚠️</span>
+          <div class="v-name" id="vName">SPAM</div>
+          <div class="v-desc" id="vDesc">High spam probability</div>
+        </div>
+        <div class="prob-card">
+          <div>
+            <div class="ph"><span class="pn">SPAM PROB</span><span class="pp cr" id="spamPct">0%</span></div>
+            <div class="tr"><div class="tf tf-s" id="spamBar"></div></div>
+          </div>
+          <div>
+            <div class="ph"><span class="pn">SAFE PROB</span><span class="pp cg" id="safePct">0%</span></div>
+            <div class="tr"><div class="tf tf-h" id="safeBar"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mg">
+        <div class="mb"><div class="mv" id="mConf">—</div><div class="ml">Confidence</div></div>
+        <div class="mb"><div class="mv" id="mRisk">—</div><div class="ml">Risk Level</div></div>
+        <div class="mb"><div class="mv cb2" id="mWords">—</div><div class="ml">Word Count</div></div>
+        <div class="mb"><div class="mv cb2" id="mCaps">—</div><div class="ml">ALL-CAPS</div></div>
+      </div>
+
+      <div class="sigs">
+        <div class="sec-title">DETECTED SIGNALS</div>
+        <div class="tags" id="sigTags"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- PROJECT STRUCTURE -->
+<section class="struct-section">
+  <div class="sec-title" style="margin-bottom:16px">PROJECT STRUCTURE</div>
+  <div class="tree">
+<span class="tree-folder">spamshield/</span><br>
+│<br>
+├── <span class="tree-folder">notebooks/</span><br>
+│   └── <span class="tree-py">spam_trainer.ipynb</span>   <span class="tree-desc">← Google Colab training notebook</span><br>
+│<br>
+├── <span class="tree-folder">model/</span><br>
+│   └── <span class="tree-pkl">spam_model.pkl</span>        <span class="tree-desc">← Trained Naive Bayes pipeline (exported from Colab)</span><br>
+│<br>
+├── <span class="tree-folder">api/</span><br>
+│   ├── <span class="tree-py">app.py</span>                 <span class="tree-desc">← Flask server · serves /predict and /health endpoints</span><br>
+│   └── <span class="tree-py">preprocess.py</span>          <span class="tree-desc">← Text cleaning · matches Colab preprocessing exactly</span><br>
+│<br>
+├── <span class="tree-folder">frontend/</span><br>
+│   └── <span class="tree-html">index.html</span>             <span class="tree-desc">← This file · calls Flask API · PDF upload + drag-drop</span><br>
+│<br>
+├── <span class="tree-folder">data/</span><br>
+│   └── <span class="tree-json">sms_spam.tsv</span>           <span class="tree-desc">← UCI SMS Spam Collection (5,574 samples)</span><br>
+│<br>
+└── <span class="tree-md">README.md</span>                   <span class="tree-desc">← Setup · how to run Colab → export → Flask → frontend</span>
+  </div>
+</section>
+
+<!-- MODEL INFO BAR -->
+<div class="mbar">
+  <div class="mi">Algorithm: <span>Multinomial Naive Bayes</span></div>
+  <div class="mi">Vectorizer: <span>TF-IDF sublinear</span></div>
+  <div class="mi">N-grams: <span>(1, 2)</span></div>
+  <div class="mi">Features: <span>10,000 max</span></div>
+  <div class="mi">Library: <span>scikit-learn</span></div>
+</div>
+
+<!-- HOW IT WORKS -->
+<div class="sec-title" style="margin-bottom:16px">HOW IT WORKS</div>
+<div class="how-grid">
+  <div class="hc"><div class="hn">STEP 01</div><span class="hi">📝</span><div class="ht">Text Vectorization</div><div class="hd">Email text is cleaned and converted to TF-IDF vectors. Term frequency is weighted by inverse document frequency to surface distinctive words.</div></div>
+  <div class="hc"><div class="hn">STEP 02</div><span class="hi">🧠</span><div class="ht">Naive Bayes Classification</div><div class="hd">The Multinomial NB model computes posterior probabilities using Bayes' theorem, assuming feature independence for fast, accurate inference.</div></div>
+  <div class="hc"><div class="hn">STEP 03</div><span class="hi">📊</span><div class="ht">Probability Output</div><div class="hd">Calibrated spam/safe probabilities are returned by the Flask API. Confidence and risk levels give actionable insight beyond a binary label.</div></div>
+</div>
+
+<footer style="margin-top:40px">SPAMSHIELD v2 &nbsp;·&nbsp; NAIVE BAYES CLASSIFIER &nbsp;·&nbsp; FLASK API &nbsp;·&nbsp; PDF SUPPORT &nbsp;·&nbsp; SCIKIT-LEARN</footer>
+
+</div><!-- /wrap -->
+
+<script>
+// ── CONFIG ──
+const API = 'http://127.0.0.1:5000';
+let apiOnline = false;
+let pdfText = '';
+let activeTab = 'text';
+let currentSource = 'text';
+
+const EX = {
+  s1:"CONGRATULATIONS! You have been selected as the LUCKY WINNER of our $1,000,000 sweepstakes! Click here immediately to claim your prize before it expires! Act now! Limited time offer!",
+  s2:"FREE MONEY!! Make $5000 per week from home! No experience needed! Send your bank account details to receive your payment immediately. Nigerian investment opportunity - 1000% guaranteed returns!",
+  s3:"URGENT ALERT: Your PayPal account has been SUSPENDED due to suspicious activity! Verify your identity immediately or your account will be permanently closed! Click here now!",
+  h1:"Hi Sarah, just checking if we are still on for the team meeting tomorrow at 3 PM? I have the quarterly report ready to present. Let me know if the time needs to change.",
+  h2:"Please find attached the invoice #INV-2024-089 for services rendered in October. The total amount due is $3,240. Payment is due within 30 days.",
+  h3:"Your flight confirmation: AA1234 departing Monday 9:15 AM from Delhi. Check-in opens 24 hours before departure. Please arrive at the airport at least 2 hours early."
+};
+
+// ── API STATUS ──
+async function checkApi() {
+  const badge = document.getElementById('apiBadge');
+  const label = document.getElementById('apiLabel');
+  badge.className = 'api-badge checking';
+  label.textContent = 'CHECKING...';
+  try {
+    const r = await fetch(API + '/health', {signal: AbortSignal.timeout(3000)});
+    if (r.ok) {
+      apiOnline = true;
+      badge.className = 'api-badge online';
+      label.textContent = 'API ONLINE';
+      document.getElementById('offlineNotice').style.display = 'none';
+    } else { throw new Error(); }
+  } catch {
+    apiOnline = false;
+    badge.className = 'api-badge offline';
+    label.textContent = 'API OFFLINE';
+  }
+}
+
+// Check every 8 seconds
+checkApi();
+setInterval(checkApi, 8000);
+
+// ── TABS ──
+function switchTab(t) {
+  activeTab = t;
+  document.getElementById('tabText').className = 'tab' + (t==='text'?' active':'');
+  document.getElementById('tabPdf').className  = 'tab' + (t==='pdf' ?' active':'');
+  document.getElementById('panelText').style.display = t==='text'?'block':'none';
+  document.getElementById('panelPdf').style.display  = t==='pdf' ?'block':'none';
+  document.getElementById('resultPanel').style.display = 'none';
+}
+
+// ── EXAMPLES ──
+function lEx(k) { document.getElementById('emailInput').value = EX[k]; document.getElementById('resultPanel').style.display='none'; }
+
+// ── PDF DROP ZONE ──
+function onDragOver(e) { e.preventDefault(); document.getElementById('dropZone').classList.add('drag-over'); }
+function onDragLeave(e) { document.getElementById('dropZone').classList.remove('drag-over'); }
+function onDrop(e) {
+  e.preventDefault();
+  document.getElementById('dropZone').classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type === 'application/pdf') handleFile(file);
+  else alert('Please drop a PDF file.');
+}
+
+function handleFile(file) {
+  if (!file) return;
+  document.getElementById('fileInfo').style.display = 'flex';
+  document.getElementById('fileName').textContent = file.name;
+  document.getElementById('fileSize').textContent = (file.size / 1024).toFixed(1) + ' KB';
+  document.getElementById('resultPanel').style.display = 'none';
+  extractPdfText(file);
+}
+
+function removeFile() {
+  document.getElementById('fileInfo').style.display = 'none';
+  document.getElementById('extractStatus').style.display = 'none';
+  document.getElementById('fileInput').value = '';
+  pdfText = '';
+  document.getElementById('resultPanel').style.display = 'none';
+}
+
+async function extractPdfText(file) {
+  const status = document.getElementById('extractStatus');
+  const msg = document.getElementById('extractMsg');
+  status.style.display = 'flex';
+  msg.textContent = 'Extracting text from PDF...';
+
+  try {
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    const arrayBuffer = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({data: arrayBuffer}).promise;
+    let text = '';
+
+    for (let i = 1; i <= pdf.numPages; i++) {
+      msg.textContent = `Reading page ${i} of ${pdf.numPages}...`;
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      text += content.items.map(item => item.str).join(' ') + '\n';
+    }
+
+    pdfText = text.trim();
+    msg.textContent = `✓ Extracted ${pdfText.split(/\s+/).length} words from ${pdf.numPages} page(s)`;
+    status.style.color = 'var(--green)';
+  } catch(err) {
+    msg.textContent = '✗ Failed to extract text. Is this a scanned PDF?';
+    status.style.color = 'var(--red)';
+    pdfText = '';
+  }
+}
+
+// ── FALLBACK SCORER (when API offline) ──
+const SP = [
+  ['congratulations',3.2],['winner',3.0],['won',2.5],['prize',3.0],['claim',2.8],
+  ['free money',3.5],['free',2.2],['urgent',2.6],['alert',2.0],['suspended',2.5],
+  ['verify',2.3],['click here',2.9],['act now',3.2],['limited time',2.7],['offer',1.8],
+  ['bank',2.2],['million',3.0],['guaranteed',2.6],['earn',2.1],['work from home',2.8],
+  ['investment',2.0],['selected',1.8],['immediately',2.4],['lucky',2.3],['nigerian',3.5],
+  ['loan',2.2],['password',2.2],['sweepstakes',3.1],['credit card',2.4],['no experience',2.8],
+];
+const HP = [
+  ['meeting',-2.2],['attached',-1.9],['report',-2.0],['schedule',-2.1],['invoice',-2.0],
+  ['quarter',-2.0],['appointment',-2.1],['agenda',-1.9],['team',-1.7],['project',-1.8],
+  ['payment due',-1.8],['feedback',-1.7],['review',-1.5],['please find',-1.9],
+  ['reminder',-1.6],['reschedule',-1.8],['regards',-1.5],['sincerely',-1.5],
+  ['thank you',-1.7],['follow up',-1.8],['deadline',-1.8],['confirmation',-1.7],
+];
+
+function fallbackScore(text) {
+  const low = text.toLowerCase();
+  let s = 0;
+  const sigs = [];
+  const caps = (text.match(/\b[A-Z]{3,}\b/g)||[]);
+  if (caps.length>1){s+=caps.length*.5;sigs.push({t:`${caps.length} ALL-CAPS words`,type:'spam'});}
+  const exc=(text.match(/!/g)||[]).length;
+  if (exc>2){s+=exc*.35;sigs.push({t:`${exc} exclamation marks`,type:'spam'});}
+  const dollars=text.match(/\$[\d,]+/g);
+  if (dollars){s+=dollars.length*1.4;sigs.push({t:`Cash: ${dollars.join(', ')}`,type:'spam'});}
+  if (/click here|click below|click now/i.test(text)){s+=2.5;sigs.push({t:'Click prompt',type:'spam'});}
+  for (const [p,w] of SP) if (low.includes(p)){s+=w;if(w>=2.2)sigs.push({t:p,type:'spam'});}
+  for (const [p,w] of HP) if (low.includes(p)){s+=w;if(w<=-1.8)sigs.push({t:p,type:'safe'});}
+  const punc=(text.match(/[!?$#@%&*]/g)||[]).length/Math.max(text.split(/\s+/).length,1);
+  if (punc>0.25){s+=1.8;sigs.push({t:'High punctuation density',type:'spam'});}
+  return {
+    spam_prob: Math.min(.97,Math.max(.03,(s+10)/30)),
+    safe_prob: 0,
+    sigs: sigs.slice(0,10),
+    fallback: true
+  };
+}
+
+// ── MAIN ANALYZE ──
+async function analyzeEmail() {
+  const text = activeTab === 'pdf' ? pdfText : document.getElementById('emailInput').value.trim();
+  if (!text || text.length < 5) { alert('Please provide some email text to analyze.'); return; }
+
+  currentSource = activeTab === 'pdf' ? 'pdf' : 'text';
+
+  const btn = document.getElementById('analyzeBtn');
+  const loading = document.getElementById('loadingDiv');
+  const panel = document.getElementById('resultPanel');
+  btn.disabled = true;
+  panel.style.display = 'none';
+  loading.style.display = 'block';
+
+  let result;
+  const words = text.split(/\s+/).length;
+  const caps  = (text.match(/\b[A-Z]{3,}\b/g)||[]).length;
+  let signals = [];
+
+  if (apiOnline) {
+    try {
+      const res = await fetch(API+'/predict', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({text})
+      });
+      const data = await res.json();
+      result = {
+        spamProb: data.spam_prob,
+        hamProb:  data.safe_prob,
+        conf:     data.confidence,
+        risk:     data.risk,
+        words, caps, signals: data.signals||[], fallback: false
+      };
+    } catch {
+      // API call failed mid-check, use fallback
+      const fb = fallbackScore(text);
+      fb.safe_prob = 1 - fb.spam_prob;
+      result = buildFallback(fb, words, caps);
+    }
+  } else {
+    const fb = fallbackScore(text);
+    fb.safe_prob = 1 - fb.spam_prob;
+    result = buildFallback(fb, words, caps);
+  }
+
+  loading.style.display = 'none';
+  btn.disabled = false;
+  render(result);
+  panel.style.display = 'block';
+
+  // show offline notice if fallback
+  document.getElementById('offlineNotice').style.display = (!apiOnline) ? 'block' : 'none';
+}
+
+function buildFallback(fb, words, caps) {
+  const sp = fb.spam_prob, hp = 1-sp;
+  const spread = Math.abs(sp-hp);
+  return {
+    spamProb: sp, hamProb: hp,
+    conf: spread>.6?'High':spread>.3?'Medium':'Low',
+    risk: sp>=.70?'High':sp>=.45?'Medium':'Low',
+    words, caps, signals: fb.sigs, fallback: true
+  };
+}
+
+function render(r) {
+  const sp = Math.round(r.spamProb*100);
+  const hp = Math.round(r.hamProb*100);
+
+  // source badge
+  document.getElementById('srcText').textContent =
+    currentSource==='pdf' ? 'Analyzed from PDF upload' : 'Analyzed from pasted text';
+  document.getElementById('srcBadge').style.display = 'inline-flex';
+
+  document.getElementById('spamPct').textContent = sp+'%';
+  document.getElementById('safePct').textContent = hp+'%';
+  setTimeout(()=>{
+    document.getElementById('spamBar').style.width = sp+'%';
+    document.getElementById('safeBar').style.width = hp+'%';
+  },80);
+
+  const vc=document.getElementById('verdictCard');
+  const vi=document.getElementById('vIcon');
+  const vn=document.getElementById('vName');
+  const vd=document.getElementById('vDesc');
+  vc.className='verdict-card';
+  if (sp>58) {
+    vc.classList.add('vc-spam'); vi.textContent='⚠️';
+    vn.textContent='SPAM DETECTED'; vn.style.color='var(--red)';
+    vd.textContent=sp+'% spam probability — do not interact';
+  } else if (sp<40) {
+    vc.classList.add('vc-safe'); vi.textContent='✅';
+    vn.textContent='SAFE EMAIL'; vn.style.color='var(--green)';
+    vd.textContent=hp+'% safe probability — appears legitimate';
+  } else {
+    vc.classList.add('vc-unk'); vi.textContent='🔍';
+    vn.textContent='UNCERTAIN'; vn.style.color='var(--amber)';
+    vd.textContent=sp+'% spam probability — review manually';
+  }
+
+  const confEl=document.getElementById('mConf');
+  confEl.textContent=r.conf;
+  confEl.className='mv '+(r.conf==='High'?'cg':r.conf==='Medium'?'ca':'cr');
+
+  const riskEl=document.getElementById('mRisk');
+  riskEl.textContent=r.risk;
+  riskEl.className='mv '+(r.risk==='Low'?'cg':r.risk==='Medium'?'ca':'cr');
+
+  document.getElementById('mWords').textContent=r.words;
+  document.getElementById('mCaps').textContent=r.caps;
+
+  const tw=document.getElementById('sigTags');
+  tw.innerHTML='';
+  if (!r.signals||r.signals.length===0) {
+    tw.innerHTML='<span class="stag tn">No strong signals detected</span>';
+  } else {
+    r.signals.forEach(sig=>{
+      const el=document.createElement('span');
+      const t=typeof sig==='object'?sig.t||sig.text||sig:sig;
+      const type=typeof sig==='object'?sig.type:'spam';
+      el.className='stag '+(type==='spam'?'td':'ts');
+      el.textContent=(type==='spam'?'⚑ ':'✓ ')+t;
+      tw.appendChild(el);
+    });
+  }
+
+  // fallback note
+  if (r.fallback) {
+    const note=document.createElement('span');
+    note.className='stag tn';
+    note.textContent='⚠ Fallback mode — start Flask for ML predictions';
+    tw.appendChild(note);
+  }
+}
+</script>
+</body>
+</html>
