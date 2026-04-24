@@ -372,32 +372,6 @@ footer{border-top:1px solid var(--b1);padding:22px 0;text-align:center;font-fami
   </div>
 </div>
 
-<!-- PROJECT STRUCTURE -->
-<section class="struct-section">
-  <div class="sec-title" style="margin-bottom:16px">PROJECT STRUCTURE</div>
-  <div class="tree">
-<span class="tree-folder">spamshield/</span><br>
-│<br>
-├── <span class="tree-folder">notebooks/</span><br>
-│   └── <span class="tree-py">spam_trainer.ipynb</span>   <span class="tree-desc">← Google Colab training notebook</span><br>
-│<br>
-├── <span class="tree-folder">model/</span><br>
-│   └── <span class="tree-pkl">spam_model.pkl</span>        <span class="tree-desc">← Trained Naive Bayes pipeline (exported from Colab)</span><br>
-│<br>
-├── <span class="tree-folder">api/</span><br>
-│   ├── <span class="tree-py">app.py</span>                 <span class="tree-desc">← Flask server · serves /predict and /health endpoints</span><br>
-│   └── <span class="tree-py">preprocess.py</span>          <span class="tree-desc">← Text cleaning · matches Colab preprocessing exactly</span><br>
-│<br>
-├── <span class="tree-folder">frontend/</span><br>
-│   └── <span class="tree-html">index.html</span>             <span class="tree-desc">← This file · calls Flask API · PDF upload + drag-drop</span><br>
-│<br>
-├── <span class="tree-folder">data/</span><br>
-│   └── <span class="tree-json">sms_spam.tsv</span>           <span class="tree-desc">← UCI SMS Spam Collection (5,574 samples)</span><br>
-│<br>
-└── <span class="tree-md">README.md</span>                   <span class="tree-desc">← Setup · how to run Colab → export → Flask → frontend</span>
-  </div>
-</section>
-
 <!-- MODEL INFO BAR -->
 <div class="mbar">
   <div class="mi">Algorithm: <span>Multinomial Naive Bayes</span></div>
@@ -421,7 +395,7 @@ footer{border-top:1px solid var(--b1);padding:22px 0;text-align:center;font-fami
 
 <script>
 // ── CONFIG ──
-const API = 'http://127.0.0.1:5000';
+const API = 'https://email-spam-detector-3421.onrender.com';
 let apiOnline = false;
 let pdfText = '';
 let activeTab = 'text';
